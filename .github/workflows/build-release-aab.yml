@@ -37,7 +37,7 @@ jobs:
 
       - name: Siapkan Keystore dari GitHub Secrets
         run: |
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 --decode > android/app/pantauanak-release.jks
+          printf '%s' "${{ secrets.KEYSTORE_BASE64 }}" | tr -d '\n\r ' | base64 --decode > android/app/pantauanak-release.jks
 
       - name: Build File AAB Release (Signed)
         env:
