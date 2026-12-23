@@ -271,9 +271,10 @@
           st.textContent = `Terkirim: ${loc.lat.toFixed(6)}, ${loc.lng.toFixed(6)}`;
           if (currentFamilyId && currentChildId) {
             try {
-              await db.collection("families").doc(currentFamilyId)
-                .collection("children").doc(currentChildId)
-                .collection("locations").add(loc);
+              const childRef = db.collection("families").doc(currentFamilyId)
+                .collection("children").doc(currentChildId);
+              await childRef.collection("locations").add(loc);
+              await childRef.update({ lastLocation: loc });
             } catch (e) {
               st.textContent = "Gagal kirim ke server: " + e.message;
             }
