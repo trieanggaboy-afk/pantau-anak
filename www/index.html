@@ -30,6 +30,7 @@
     }
     h1 { font-size: 22px; margin-bottom: 4px; }
     h2 { font-size: 16px; margin-bottom: 12px; color: #93c5fd; }
+    h3 { font-size: 14px; margin: 14px 0 8px; color: #cbd5e1; }
     p.sub { font-size: 13px; color: #94a3b8; margin-bottom: 16px; }
     input, button {
       width: 100%;
@@ -49,6 +50,8 @@
     }
     button.google { background: #ffffff; color: #0f172a; }
     button.secondary { background: #334155; }
+    button.success { background: #16a34a; }
+    button.warning { background: #d97706; }
     button.danger { background: #dc2626; }
     .hidden { display: none; }
     #qr-container {
@@ -79,6 +82,31 @@
       word-break: break-word;
     }
     .status.ok { border: 1px solid #22c55e; color: #86efac; }
+    .status.locked { border: 1px solid #ef4444; color: #fca5a5; }
+    .history-item {
+      font-size: 12px;
+      padding: 8px;
+      background: #0f172a;
+      border-radius: 6px;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .history-item a { color: #60a5fa; text-decoration: none; font-weight: 600; }
+    .lock-overlay {
+      position: fixed;
+      inset: 0;
+      background: #0f172a;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 24px;
+      text-align: center;
+    }
+    .lock-overlay.hidden { display: none; }
   </style>
 </head>
 <body>
@@ -108,10 +136,10 @@
     <!-- PANEL ORANG TUA -->
     <div id="parent-dash" class="card hidden">
       <h2>Panel Orang Tua</h2>
-      <input type="text" id="child-name" placeholder="Nama Anak (mis. Budi)" />
+      <input type="text" id="child-name" placeholder="Nama Anak (mis. Ken)" />
       <button onclick="createChildAndQR()">Buat Profil Anak &amp; QR Pairing</button>
 
-      <!-- Bagian QR (akan otomatis tersembunyi setelah anak terhubung) -->
+      <!-- Bagian QR -->
       <div id="pairing-area" class="center hidden">
         <p class="sub" style="margin-top:8px;">Scan QR ini di HP Anak, atau salin kode di bawah:</p>
         <div id="qr-container"><div id="qrcode"></div></div>
@@ -121,7 +149,24 @@
 
       <!-- Status koneksi & lokasi -->
       <div id="parent-loc" class="status">Menunggu perangkat anak terhubung...</div>
-      <button class="danger" onclick="logout()" style="margin-top:10px;">Keluar</button>
+
+      <!-- Kontrol Orang Tua (muncul setelah anak terhubung) -->
+      <div id="parent-controls" class="hidden">
+        <h3>Kontrol &amp; Pemantauan</h3>
+        <button class="success" id="btn-open-maps" onclick="openInMaps()">Buka Lokasi di Google Maps</button>
+        <button class="warning" id="btn-toggle-lock" onclick="toggleChildLock()">Kunci Layar Perangkat Anak</button>
+
+        <h3>Batas Waktu Harian (Menit)</h3>
+        <div style="display:flex; gap:8px;">
+          <input type="number" id="daily-limit-input" value="120" min="15" max="720" style="margin-bottom:0;" />
+          <button onclick="saveDailyLimit()" style="width:auto; padding:0 20px; margin-bottom:0;">Simpan</button>
+        </div>
+
+        <h3>Riwayat 5 Lokasi Terakhir</h3>
+        <div id="location-history"></div>
+      </div>
+
+      <button class="danger" onclick="logout()" style="margin-top:14px;">Keluar</button>
     </div>
 
     <!-- PAIRING ANAK -->
@@ -130,20 +175,34 @@
       <p class="sub">Arahkan kamera ke QR di HP Orang Tua, atau tempel kode pairing secara manual:</p>
       <button onclick="startChildScanner()">Buka Kamera Scanner QR</button>
       <div id="reader" style="width:100%; max-width:320px; margin:10px auto;"></div>
-      <input type="text" id="manual-code-input" placeholder="Tempel kode pairing di sini (jika susah scan)" />
+      <input type="text" id="manual-code-input" placeholder="Tempel kode pairing di sini" />
       <button class="secondary" onclick="pairWithManualCode()">Hubungkan dengan Kode</button>
       <button class="secondary" onclick="showSection('role-select')">Kembali</button>
       <div id="child-status" class="status">Menunggu pemindaian QR atau kode...</div>
     </div>
 
-    <!-- MODE ANAK AKTIF -->
+    <!-- MODE ANAK AKTIF (TANPA TOMBOL PUTUSKAN KONEKSI BEBAS) -->
     <div id="child-active" class="card hidden center">
       <h2>Mode Anak Aktif</h2>
       <p class="sub">Pemantauan lokasi aktif untuk keamanan keluarga.</p>
+      <div id="child-limit-info" class="status" style="margin-bottom:10px;">Batas waktu: -</div>
       <button onclick="sendChildLocation()">Kirim Lokasi Sekarang</button>
       <div id="child-loc-status" class="status">GPS siap.</div>
-      <button class="danger" onclick="resetChild()">Putuskan Koneksi</button>
+
+      <!-- Tombol tersembunyi/proteksi PIN khusus orang tua -->
+      <button class="secondary" onclick="openPinModal()" style="margin-top:14px; font-size:12px;">Mode Orang Tua (PIN)</button>
+      <div id="pin-modal" class="hidden" style="margin-top:10px;">
+        <input type="password" id="unlock-pin-input" placeholder="Masukkan PIN Orang Tua" />
+        <button class="danger" onclick="verifyPinAndDisconnect()">Putuskan Koneksi</button>
+        <div id="pin-error" class="status hidden"></div>
+      </div>
     </div>
+  </div>
+
+  <!-- OVERLAY LAYAR TERKUNCI DI HP ANAK -->
+  <div id="child-lock-screen" class="lock-overlay hidden">
+    <h1>Perangkat Dikunci</h1>
+    <p class="sub" style="margin-top:8px;">Waktu layar sedang dibatasi oleh orang tua.</p>
   </div>
 
   <script>
@@ -165,7 +224,11 @@
     let currentChildId = null;
     let watchId = null;
     let unsubscribeParent = null;
+    let unsubscribeHistory = null;
+    let unsubscribeChild = null;
     let currentPairingString = "";
+    let lastKnownCoords = null;
+    let currentChildLocked = false;
 
     function showSection(id) {
       ["role-select", "parent-auth", "parent-dash", "child-pair", "child-active"].forEach(s => {
@@ -258,11 +321,9 @@
         pairedChildUid: ""
       });
 
-      // Buat kode pairing pendek: familyId:childId
       currentPairingString = `${currentFamilyId}:${currentChildId}`;
       document.getElementById("manual-code-text").textContent = currentPairingString;
 
-      // Render QR lebih besar dan lebih renggang agar mudah di-scan
       const qrEl = document.getElementById("qrcode");
       qrEl.innerHTML = "";
       new QRCode(qrEl, {
@@ -273,28 +334,90 @@
       });
 
       document.getElementById("pairing-area").classList.remove("hidden");
+      document.getElementById("parent-controls").classList.add("hidden");
       const locEl = document.getElementById("parent-loc");
-      locEl.classList.remove("ok");
+      locEl.classList.remove("ok", "locked");
       locEl.textContent = `Menunggu perangkat ${name} memindai QR atau memasukkan kode...`;
 
+      listenToChild(ref);
+    }
+
+    function listenToChild(ref) {
       if (unsubscribeParent) unsubscribeParent();
       unsubscribeParent = ref.onSnapshot(doc => {
         const data = doc.data();
         if (!data) return;
 
-        // Jika sudah terhubung (paired), sembunyikan QR otomatis!
+        const locEl = document.getElementById("parent-loc");
         if (data.devicePaired) {
           document.getElementById("pairing-area").classList.add("hidden");
+          document.getElementById("parent-controls").classList.remove("hidden");
           locEl.classList.add("ok");
+
+          currentChildLocked = !!data.deviceLocked;
+          const lockBtn = document.getElementById("btn-toggle-lock");
+          lockBtn.textContent = currentChildLocked ? "Buka Kunci Perangkat Anak" : "Kunci Layar Perangkat Anak";
+          lockBtn.className = currentChildLocked ? "success" : "warning";
+          if (currentChildLocked) locEl.classList.add("locked"); else locEl.classList.remove("locked");
+
+          if (data.dailyLimitMin) {
+            document.getElementById("daily-limit-input").value = data.dailyLimitMin;
+          }
+
           if (data.lastLocation) {
+            lastKnownCoords = data.lastLocation;
             const l = data.lastLocation;
+            const lockText = currentChildLocked ? " | 🔒 TERKUNCI" : "";
             locEl.textContent =
-              `✅ ${data.name} Terhubung | Lokasi: ${l.lat.toFixed(6)}, ${l.lng.toFixed(6)} (Akurasi: ${Math.round(l.accuracy)}m)`;
+              `✅ ${data.name} Terhubung${lockText} | Lokasi: ${l.lat.toFixed(6)}, ${l.lng.toFixed(6)} (Akurasi: ${Math.round(l.accuracy)}m)`;
           } else {
             locEl.textContent = `✅ ${data.name} berhasil terhubung! Menunggu sinyal GPS...`;
           }
         }
       });
+
+      if (unsubscribeHistory) unsubscribeHistory();
+      unsubscribeHistory = ref.collection("locations")
+        .orderBy("updatedAt", "desc")
+        .limit(5)
+        .onSnapshot(snap => {
+          const histEl = document.getElementById("location-history");
+          histEl.innerHTML = "";
+          snap.forEach(doc => {
+            const d = doc.data();
+            const timeStr = d.updatedAt ? new Date(d.updatedAt).toLocaleTimeString("id-ID") : "-";
+            const mapsUrl = `https://www.google.com/maps?q=${d.lat},${d.lng}`;
+            histEl.innerHTML += `
+              <div class="history-item">
+                <span>${timeStr} — ${d.lat.toFixed(5)}, ${d.lng.toFixed(5)}</span>
+                <a href="${mapsUrl}" target="_blank">Peta</a>
+              </div>`;
+          });
+        });
+    }
+
+    function openInMaps() {
+      if (!lastKnownCoords) {
+        alert("Lokasi anak belum diterima.");
+        return;
+      }
+      window.open(`https://www.google.com/maps?q=${lastKnownCoords.lat},${lastKnownCoords.lng}`, "_blank");
+    }
+
+    async function toggleChildLock() {
+      if (!currentFamilyId || !currentChildId) return;
+      await db.collection("families").doc(currentFamilyId)
+        .collection("children").doc(currentChildId)
+        .update({ deviceLocked: !currentChildLocked });
+    }
+
+    async function saveDailyLimit() {
+      if (!currentFamilyId || !currentChildId) return;
+      const val = parseInt(document.getElementById("daily-limit-input").value, 10) || 120;
+      await db.collection("families").doc(currentFamilyId)
+        .collection("children").doc(currentChildId)
+        .update({ dailyLimitMin: val });
+      alert("Batas waktu harian diperbarui menjadi " + val + " menit.");
     }
 
     function copyManualCode() {
@@ -314,7 +437,6 @@
         currentFamilyId = familyId;
         currentChildId = childId;
 
-        // Beri tahu server bahwa HP anak sudah terhubung (agar QR di HP orang tua otomatis hilang)
         await db.collection("families").doc(familyId)
           .collection("children").doc(childId)
           .update({
@@ -323,17 +445,37 @@
           });
 
         showSection("child-active");
+        listenChildStatus();
         sendChildLocation();
       } catch (e) {
         st.textContent = "Gagal menghubungkan: " + e.message;
       }
     }
 
+    function listenChildStatus() {
+      if (!currentFamilyId || !currentChildId) return;
+      if (unsubscribeChild) unsubscribeChild();
+      unsubscribeChild = db.collection("families").doc(currentFamilyId)
+        .collection("children").doc(currentChildId)
+        .onSnapshot(doc => {
+          const data = doc.data();
+          if (!data) return;
+          document.getElementById("child-limit-info").textContent =
+            `Batas waktu harian: ${data.dailyLimitMin || 120} menit`;
+          const lockScreen = document.getElementById("child-lock-screen");
+          if (data.deviceLocked) {
+            lockScreen.classList.remove("hidden");
+          } else {
+            lockScreen.classList.add("hidden");
+          }
+        });
+    }
+
     function pairWithManualCode() {
       const raw = document.getElementById("manual-code-input").value.trim();
       const st = document.getElementById("child-status");
       if (!raw || !raw.includes(":")) {
-        st.textContent = "Kode pairing tidak valid. Pastikan formatnya benar (disalin dari HP Orang Tua).";
+        st.textContent = "Kode pairing tidak valid.";
         return;
       }
       const [famId, chId] = raw.split(":");
@@ -346,16 +488,10 @@
         { facingMode: "environment" },
         { fps: 10, qrbox: { width: 250, height: 250 } },
         async (decodedText) => {
-          try {
-            if (decodedText.includes(":")) {
-              scanner.stop();
-              const [famId, chId] = decodedText.trim().split(":");
-              completeChildPairing(famId.trim(), chId.trim());
-            } else {
-              document.getElementById("child-status").textContent = "QR tidak dikenali.";
-            }
-          } catch (e) {
-            document.getElementById("child-status").textContent = "Format QR salah.";
+          if (decodedText.includes(":")) {
+            scanner.stop();
+            const [famId, chId] = decodedText.trim().split(":");
+            completeChildPairing(famId.trim(), chId.trim());
           }
         }
       ).catch(() => {
@@ -395,14 +531,35 @@
       );
     }
 
-    function resetChild() {
-      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
-      localStorage.clear();
-      showSection("role-select");
+    function openPinModal() {
+      document.getElementById("pin-modal").classList.toggle("hidden");
+    }
+
+    async function verifyPinAndDisconnect() {
+      const pin = document.getElementById("unlock-pin-input").value.trim();
+      const errEl = document.getElementById("pin-error");
+      if (!pin || !currentFamilyId) return;
+      try {
+        const famDoc = await db.collection("families").doc(currentFamilyId).get();
+        const inputHash = await sha256(pin);
+        if (famDoc.exists && famDoc.data().parentPinHash === inputHash) {
+          if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+          if (unsubscribeChild) unsubscribeChild();
+          localStorage.clear();
+          showSection("role-select");
+        } else {
+          errEl.classList.remove("hidden");
+          errEl.textContent = "PIN salah! Hanya orang tua yang bisa memutuskan koneksi.";
+        }
+      } catch (e) {
+        errEl.classList.remove("hidden");
+        errEl.textContent = "Gagal memverifikasi PIN: " + e.message;
+      }
     }
 
     function logout() {
       if (unsubscribeParent) unsubscribeParent();
+      if (unsubscribeHistory) unsubscribeHistory();
       auth.signOut();
       showSection("role-select");
     }
@@ -411,6 +568,7 @@
       currentFamilyId = localStorage.getItem("pa_familyId");
       currentChildId = localStorage.getItem("pa_childId");
       showSection("child-active");
+      listenChildStatus();
     }
   </script>
 </body>
