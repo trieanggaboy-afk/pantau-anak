@@ -47,6 +47,10 @@
       font-weight: 600;
       cursor: pointer;
     }
+    button.google {
+      background: #ffffff;
+      color: #0f172a;
+    }
     button.secondary { background: #334155; }
     button.danger { background: #dc2626; }
     .hidden { display: none; }
@@ -87,6 +91,7 @@
       <input type="password" id="p-pin" placeholder="PIN Keamanan (4-6 angka, untuk daftar)" />
       <button onclick="parentLogin()">Masuk</button>
       <button class="secondary" onclick="parentRegister()">Daftar Akun Baru</button>
+      <button class="google" onclick="parentGoogleLogin()">Masuk / Daftar dengan Google</button>
       <button class="secondary" onclick="showSection('role-select')">Kembali</button>
       <div id="auth-status" class="status">Belum login.</div>
     </div>
@@ -166,6 +171,7 @@
         currentFamilyId = cred.user.uid;
         await db.collection("families").doc(currentFamilyId).set({
           ownerUid: cred.user.uid,
+          email: cred.user.email || "",
           parentPinHash: pinHash,
           plan: "free",
           createdAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -183,6 +189,32 @@
       try {
         const cred = await auth.signInWithEmailAndPassword(email, pass);
         currentFamilyId = cred.user.uid;
+        showSection("parent-dash");
+      } catch (e) {
+        st.textContent = e.message;
+      }
+    }
+
+    async function parentGoogleLogin() {
+      const st = document.getElementById("auth-status");
+      try {
+        const provider = new firebase.auth.GoogleAuthProvider();
+        const cred = await auth.signInWithPopup(provider);
+        currentFamilyId = cred.user.uid;
+
+        const famRef = db.collection("families").doc(currentFamilyId);
+        const famDoc = await famRef.get();
+        if (!famDoc.exists) {
+          const pin = document.getElementById("p-pin").value.trim() || "1234";
+          const pinHash = await sha256(pin);
+          await famRef.set({
+            ownerUid: cred.user.uid,
+            email: cred.user.email || "",
+            parentPinHash: pinHash,
+            plan: "free",
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+        }
         showSection("parent-dash");
       } catch (e) {
         st.textContent = e.message;
