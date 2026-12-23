@@ -1,0 +1,26 @@
+{
+  "name": "pantau-anak-app",
+  "version": "1.0.0",
+  "description": "Aplikasi kontrol orang tua dan pemantau lokasi anak berbasis Capacitor Android",
+  "main": "index.js",
+  "scripts": {
+    "sync": "npx cap sync android",
+    "open": "npx cap open android",
+    "build:apk": "npx cap sync android && cd android && gradlew assembleDebug"
+  },
+  "keywords": [
+    "parental-control",
+    "gps-tracker",
+    "capacitor",
+    "android"
+  ],
+  "author": "PantauAnak",
+  "license": "MIT",
+  "dependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/cli": "^6.1.2",
+    "@capacitor/core": "^6.1.2",
+    "@capacitor/geolocation": "^6.0.1",
+    "@capacitor-community/background-geolocation": "^1.2.15"
+  }
+}

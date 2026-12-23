@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PantauAnak</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#2563eb" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      min-height: 100vh;
+      padding: 16px;
+    }
+    .app { max-width: 480px; margin: 0 auto; }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    h1 { font-size: 22px; margin-bottom: 4px; }
+    h2 { font-size: 16px; margin-bottom: 12px; color: #93c5fd; }
+    p.sub { font-size: 13px; color: #94a3b8; margin-bottom: 16px; }
+    input, button {
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid #475569;
+      font-size: 14px;
+      margin-bottom: 10px;
+    }
+    input { background: #0f172a; color: #f8fafc; }
+    button {
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary { background: #334155; }
+    button.danger { background: #dc2626; }
+    .hidden { display: none; }
+    #qrcode {
+      display: inline-block;
+      background: #fff;
+      padding: 12px;
+      border-radius: 12px;
+      margin: 10px 0;
+    }
+    .center { text-align: center; }
+    .status {
+      font-size: 13px;
+      background: #0f172a;
+      padding: 10px;
+      border-radius: 8px;
+      margin-top: 8px;
+      color: #cbd5e1;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="card center">
+      <h1>PantauAnak</h1>
+      <p class="sub">Kontrol Orang Tua &amp; Lokasi Keluarga</p>
+      <div id="role-select">
+        <button onclick="showSection('parent-auth')">Saya Orang Tua</button>
+        <button class="secondary" onclick="showSection('child-pair')">Saya Perangkat Anak</button>
+      </div>
+    </div>
+
+    <div id="parent-auth" class="card hidden">
+      <h2>Login Orang Tua</h2>
+      <input type="email" id="p-email" placeholder="Email" />
+      <input type="password" id="p-pass" placeholder="Password" />
+      <input type="password" id="p-pin" placeholder="PIN Keamanan (4-6 angka, untuk daftar)" />
+      <button onclick="parentLogin()">Masuk</button>
+      <button class="secondary" onclick="parentRegister()">Daftar Akun Baru</button>
+      <button class="secondary" onclick="showSection('role-select')">Kembali</button>
+      <div id="auth-status" class="status">Belum login.</div>
+    </div>
+
+    <div id="parent-dash" class="card hidden">
+      <h2>Panel Orang Tua</h2>
+      <input type="text" id="child-name" placeholder="Nama Anak (mis. Budi)" />
+      <button onclick="createChildAndQR()">Buat Profil Anak &amp; QR Pairing</button>
+      <div class="center">
+        <div id="qrcode"></div>
+      </div>
+      <div id="parent-loc" class="status">Menunggu lokasi perangkat anak...</div>
+      <button class="danger" onclick="logout()">Keluar</button>
+    </div>
+
+    <div id="child-pair" class="card hidden center">
+      <h2>Hubungkan Perangkat Anak</h2>
+      <p class="sub">Arahkan kamera ke kode QR di HP Orang Tua</p>
+      <button onclick="startChildScanner()">Buka Kamera Scanner QR</button>
+      <div id="reader" style="width:100%; max-width:320px; margin:10px auto;"></div>
+      <button class="secondary" onclick="showSection('role-select')">Kembali</button>
+      <div id="child-status" class="status">Menunggu pemindaian QR...</div>
+    </div>
+
+    <div id="child-active" class="card hidden center">
+      <h2>Mode Anak Aktif</h2>
+      <p class="sub">Pemantauan lokasi aktif untuk keamanan keluarga.</p>
+      <button onclick="sendChildLocation()">Kirim Lokasi Sekarang</button>
+      <div id="child-loc-status" class="status">GPS siap.</div>
+      <button class="danger" onclick="resetChild()">Putuskan Koneksi</button>
+    </div>
+  </div>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyBDPg71hubrE9QF_Lj33ehpsTshFsRKECQ",
+      authDomain: "pantauanak-43a62.firebaseapp.com",
+      projectId: "pantauanak-43a62",
+      storageBucket: "pantauanak-43a62.firebasestorage.app",
+      messagingSenderId: "1039709716659",
+      appId: "1:1039709716659:web:0a635dc6a041bb2ceff0c6",
+      measurementId: "G-LBB5DDJ3MB"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+
+    let currentFamilyId = null;
+    let currentChildId = null;
+    let watchId = null;
+
+    function showSection(id) {
+      ["role-select", "parent-auth", "parent-dash", "child-pair", "child-active"].forEach(s => {
+        document.getElementById(s).classList.add("hidden");
+      });
+      document.getElementById(id).classList.remove("hidden");
+    }
+
+    async function sha256(text) {
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    async function parentRegister() {
+      const email = document.getElementById("p-email").value.trim();
+      const pass = document.getElementById("p-pass").value;
+      const pin = document.getElementById("p-pin").value.trim();
+      const st = document.getElementById("auth-status");
+      if (!email || !pass || !pin) {
+        st.textContent = "Email, password, dan PIN wajib diisi.";
+        return;
+      }
+      try {
+        const cred = await auth.createUserWithEmailAndPassword(email, pass);
+        const pinHash = await sha256(pin);
+        currentFamilyId = cred.user.uid;
+        await db.collection("families").doc(currentFamilyId).set({
+          ownerUid: cred.user.uid,
+          parentPinHash: pinHash,
+          plan: "free",
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        showSection("parent-dash");
+      } catch (e) {
+        st.textContent = e.message;
+      }
+    }
+
+    async function parentLogin() {
+      const email = document.getElementById("p-email").value.trim();
+      const pass = document.getElementById("p-pass").value;
+      const st = document.getElementById("auth-status");
+      try {
+        const cred = await auth.signInWithEmailAndPassword(email, pass);
+        currentFamilyId = cred.user.uid;
+        showSection("parent-dash");
+      } catch (e) {
+        st.textContent = e.message;
+      }
+    }
+
+    async function createChildAndQR() {
+      const name = document.getElementById("child-name").value.trim() || "Anak";
+      if (!currentFamilyId) return;
+      const ref = db.collection("families").doc(currentFamilyId).collection("children").doc();
+      currentChildId = ref.id;
+      await ref.set({
+        name: name,
+        devicePaired: false,
+        deviceLocked: false,
+        dailyLimitMin: 120,
+        blockedApps: [],
+        pairedChildUid: ""
+      });
+
+      const qrEl = document.getElementById("qrcode");
+      qrEl.innerHTML = "";
+      const payload = JSON.stringify({
+        app: "PantauAnak",
+        familyId: currentFamilyId,
+        childId: currentChildId,
+        exp: Date.now() + 10 * 60 * 1000
+      });
+      new QRCode(qrEl, { text: payload, width: 190, height: 190 });
+
+      ref.onSnapshot(doc => {
+        const data = doc.data();
+        if (data && data.lastLocation) {
+          const l = data.lastLocation;
+          document.getElementById("parent-loc").textContent =
+            `Lokasi ${data.name}: ${l.lat.toFixed(6)}, ${l.lng.toFixed(6)} (Akurasi: ${Math.round(l.accuracy)}m)`;
+        }
+      });
+    }
+
+    function startChildScanner() {
+      const scanner = new Html5Qrcode("reader");
+      scanner.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 220, height: 220 } },
+        async (decodedText) => {
+          try {
+            const data = JSON.parse(decodedText);
+            if (data.app === "PantauAnak" && Date.now() < data.exp) {
+              scanner.stop();
+              await auth.signInAnonymously();
+              localStorage.setItem("pa_role", "child");
+              localStorage.setItem("pa_familyId", data.familyId);
+              localStorage.setItem("pa_childId", data.childId);
+              currentFamilyId = data.familyId;
+              currentChildId = data.childId;
+              showSection("child-active");
+              sendChildLocation();
+            } else {
+              document.getElementById("child-status").textContent = "QR tidak valid atau kedaluwarsa.";
+            }
+          } catch (e) {
+            document.getElementById("child-status").textContent = "Format QR salah.";
+          }
+        }
+      ).catch(() => {
+        document.getElementById("child-status").textContent = "Izinkan akses kamera untuk memindai QR.";
+      });
+    }
+
+    function sendChildLocation() {
+      const st = document.getElementById("child-loc-status");
+      if (!navigator.geolocation) {
+        st.textContent = "GPS tidak didukung di perangkat ini.";
+        return;
+      }
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+      watchId = navigator.geolocation.watchPosition(
+        async (pos) => {
+          const loc = {
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            accuracy: pos.coords.accuracy,
+            updatedAt: new Date().toISOString()
+          };
+          st.textContent = `Terkirim: ${loc.lat.toFixed(6)}, ${loc.lng.toFixed(6)}`;
+          if (currentFamilyId && currentChildId) {
+            try {
+              await db.collection("families").doc(currentFamilyId)
+                .collection("children").doc(currentChildId)
+                .collection("locations").add(loc);
+            } catch (e) {
+              st.textContent = "Gagal kirim ke server: " + e.message;
+            }
+          }
+        },
+        (err) => { st.textContent = "Error GPS: " + err.message; },
+        { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+      );
+    }
+
+    function resetChild() {
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+      localStorage.clear();
+      showSection("role-select");
+    }
+
+    function logout() {
+      auth.signOut();
+      showSection("role-select");
+    }
+
+    if (localStorage.getItem("pa_role") === "child") {
+      currentFamilyId = localStorage.getItem("pa_familyId");
+      currentChildId = localStorage.getItem("pa_childId");
+      showSection("child-active");
+    }
+  </script>
+</body>
+</html>

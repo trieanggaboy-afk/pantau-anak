@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kebijakan Privasi - PantauAnak</title>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      padding: 24px 16px;
+    }
+    .container {
+      max-width: 780px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 36px 28px;
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 20px;
+      margin-bottom: 24px;
+    }
+    .badge {
+      display: inline-block;
+      background: #dbeafe;
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    h1 { font-size: 26px; color: #0f172a; margin-bottom: 6px; }
+    .updated { font-size: 13px; color: var(--muted); }
+    h2 {
+      font-size: 18px;
+      color: #0f172a;
+      margin-top: 24px;
+      margin-bottom: 8px;
+    }
+    p, li { font-size: 15px; color: #334155; margin-bottom: 10px; }
+    ul { padding-left: 20px; margin-bottom: 12px; }
+    .highlight {
+      background: #eff6ff;
+      border-left: 4px solid var(--primary);
+      padding: 14px 16px;
+      border-radius: 8px;
+      margin: 16px 0;
+      font-size: 14px;
+    }
+    footer {
+      margin-top: 32px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header>
+      <span class="badge">Kebijakan Privasi Resmi</span>
+      <h1>Aplikasi PantauAnak</h1>
+      <p class="updated">Terakhir diperbarui: 23 Desember 2026</p>
+    </header>
+
+    <p>
+      Aplikasi <strong>PantauAnak</strong> dirancang untuk membantu orang tua atau wali yang sah
+      dalam menjaga keamanan anak dengan memantau lokasi perangkat serta aktivitas penggunaan layar
+      secara transparan dan bertanggung jawab.
+    </p>
+
+    <div class="highlight">
+      <strong>Pemberitahuan Penting:</strong> Aplikasi ini <em>bukan</em> aplikasi pengintaian rahasia
+      (<em>stalkerware</em>). Setiap perangkat anak yang terhubung akan selalu menampilkan notifikasi
+      aktif bahwa layanan pemantauan lokasi dan kontrol orang tua sedang berjalan.
+    </div>
+
+    <h2>1. Data yang Kami Kumpulkan</h2>
+    <ul>
+      <li><strong>Informasi Akun Orang Tua:</strong> Alamat email untuk keperluan autentikasi login, sinkronisasi perangkat, dan pengelolaan profil anak.</li>
+      <li><strong>Data Lokasi Presisi (<code>ACCESS_FINE_LOCATION</code> &amp; <code>ACCESS_BACKGROUND_LOCATION</code>):</strong> Dikumpulkan dari perangkat anak meskipun aplikasi ditutup atau berjalan di latar belakang, semata-mata agar orang tua dapat melihat posisi keamanan anak secara <em>real-time</em>.</li>
+      <li><strong>Aktivitas Penggunaan Aplikasi:</strong> Informasi nama aplikasi dan durasi pemakaian layar (<em>screen time</em>) untuk mendukung fitur batas waktu harian.</li>
+      <li><strong>Keamanan Perangkat:</strong> PIN pengaman orang tua disimpan dalam bentuk <em>hash</em> satu arah (SHA-256), bukan teks biasa.</li>
+    </ul>
+
+    <h2>2. Bagaimana Kami Menggunakan Data</h2>
+    <p>Data yang dikumpulkan hanya digunakan untuk menjalankan fungsi inti aplikasi, yaitu:</p>
+    <ul>
+      <li>Menampilkan lokasi terkini dan riwayat rute perjalanan perangkat anak di peta orang tua.</li>
+      <li>Mengirimkan perintah kunci layar sementara dan pengaturan batas waktu aplikasi.</li>
+      <li>Mencatat percobaan pembukaan mode orang tua yang tidak sah di perangkat anak.</li>
+    </ul>
+    <p>Kami <strong>tidak pernah menjual, menyewakan, atau membagikan</strong> data lokasi maupun data pribadi keluarga Anda kepada pihak ketiga untuk keperluan iklan.</p>
+
+    <h2>3. Keamanan &amp; Penyimpanan Data</h2>
+    <ul>
+      <li>Seluruh transmisi data antara perangkat dan server dienkripsi menggunakan protokol <strong>HTTPS/TLS</strong>.</li>
+      <li>Akses database dilindungi aturan keamanan berbasis akun (<em>Security Rules</em>) sehingga setiap keluarga hanya dapat melihat data miliknya sendiri.</li>
+      <li>Riwayat lokasi dihapus secara berkala setelah <strong>30 hari</strong>.</li>
+    </ul>
+
+    <h2>4. Hak Pengguna &amp; Penghapusan Data</h2>
+    <p>
+      Orang tua atau wali dapat menghapus akun beserta seluruh riwayat lokasi dan aktivitas anak kapan saja
+      melalui menu <strong>Pengaturan → Hapus Akun &amp; Data</strong> di dalam aplikasi, atau dengan mengirimkan
+      permintaan ke email dukungan resmi kami.
+    </p>
+
+    <h2>5. Hubungi Kami</h2>
+    <p>
+      Jika Anda memiliki pertanyaan terkait kebijakan privasi atau permintaan penghapusan data, silakan hubungi:<br />
+      Email: <a href="mailto:trieanggaboy@gmail.com">trieanggaboy@gmail.com</a>
+    </p>
+
+    <footer>
+      &copy; 2026 PantauAnak. Seluruh hak cipta dilindungi.
+    </footer>
+  </main>
+</body>
+</html>
