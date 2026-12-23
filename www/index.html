@@ -362,3 +362,56 @@
         document.getElementById("child-status").textContent = "Izinkan akses kamera atau gunakan kode manual di bawah.";
       });
     }
+
+    function sendChildLocation() {
+      const st = document.getElementById("child-loc-status");
+      if (!navigator.geolocation) {
+        st.textContent = "GPS tidak didukung di perangkat ini.";
+        return;
+      }
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+      watchId = navigator.geolocation.watchPosition(
+        async (pos) => {
+          const loc = {
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            accuracy: pos.coords.accuracy,
+            updatedAt: new Date().toISOString()
+          };
+          st.textContent = `Terkirim: ${loc.lat.toFixed(6)}, ${loc.lng.toFixed(6)}`;
+          if (currentFamilyId && currentChildId) {
+            try {
+              const childRef = db.collection("families").doc(currentFamilyId)
+                .collection("children").doc(currentChildId);
+              await childRef.collection("locations").add(loc);
+              await childRef.update({ lastLocation: loc });
+            } catch (e) {
+              st.textContent = "Gagal kirim ke server: " + e.message;
+            }
+          }
+        },
+        (err) => { st.textContent = "Error GPS: " + err.message; },
+        { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+      );
+    }
+
+    function resetChild() {
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+      localStorage.clear();
+      showSection("role-select");
+    }
+
+    function logout() {
+      if (unsubscribeParent) unsubscribeParent();
+      auth.signOut();
+      showSection("role-select");
+    }
+
+    if (localStorage.getItem("pa_role") === "child") {
+      currentFamilyId = localStorage.getItem("pa_familyId");
+      currentChildId = localStorage.getItem("pa_childId");
+      showSection("child-active");
+    }
+  </script>
+</body>
+</html>
