@@ -150,7 +150,7 @@
       <!-- Status koneksi & lokasi -->
       <div id="parent-loc" class="status">Menunggu perangkat anak terhubung...</div>
 
-      <!-- Kontrol Orang Tua (muncul setelah anak terhubung) -->
+      <!-- Kontrol Orang Tua -->
       <div id="parent-controls" class="hidden">
         <h3>Kontrol &amp; Pemantauan</h3>
         <button class="success" id="btn-open-maps" onclick="openInMaps()">Buka Lokasi di Google Maps</button>
@@ -181,7 +181,7 @@
       <div id="child-status" class="status">Menunggu pemindaian QR atau kode...</div>
     </div>
 
-    <!-- MODE ANAK AKTIF (TANPA TOMBOL PUTUSKAN KONEKSI BEBAS) -->
+    <!-- MODE ANAK AKTIF -->
     <div id="child-active" class="card hidden center">
       <h2>Mode Anak Aktif</h2>
       <p class="sub">Pemantauan lokasi aktif untuk keamanan keluarga.</p>
@@ -189,7 +189,6 @@
       <button onclick="sendChildLocation()">Kirim Lokasi Sekarang</button>
       <div id="child-loc-status" class="status">GPS siap.</div>
 
-      <!-- Tombol tersembunyi/proteksi PIN khusus orang tua -->
       <button class="secondary" onclick="openPinModal()" style="margin-top:14px; font-size:12px;">Mode Orang Tua (PIN)</button>
       <div id="pin-modal" class="hidden" style="margin-top:10px;">
         <input type="password" id="unlock-pin-input" placeholder="Masukkan PIN Orang Tua" />
@@ -538,22 +537,41 @@
     async function verifyPinAndDisconnect() {
       const pin = document.getElementById("unlock-pin-input").value.trim();
       const errEl = document.getElementById("pin-error");
-      if (!pin || !currentFamilyId) return;
+      errEl.classList.add("hidden");
+
+      if (!pin || !currentFamilyId) {
+        errEl.classList.remove("hidden");
+        errEl.textContent = "Masukkan PIN terlebih dahulu.";
+        return;
+      }
+
       try {
+        if (!auth.currentUser) {
+          await auth.signInAnonymously();
+        }
+
         const famDoc = await db.collection("families").doc(currentFamilyId).get();
+        if (!famDoc.exists) {
+          errEl.classList.remove("hidden");
+          errEl.textContent = "Data keluarga tidak ditemukan di server.";
+          return;
+        }
+
+        const savedHash = famDoc.data().parentPinHash;
         const inputHash = await sha256(pin);
-        if (famDoc.exists && famDoc.data().parentPinHash === inputHash) {
+
+        if (savedHash === inputHash) {
           if (watchId !== null) navigator.geolocation.clearWatch(watchId);
           if (unsubscribeChild) unsubscribeChild();
           localStorage.clear();
           showSection("role-select");
         } else {
           errEl.classList.remove("hidden");
-          errEl.textContent = "PIN salah! Hanya orang tua yang bisa memutuskan koneksi.";
+          errEl.textContent = "PIN salah! Pastikan sama dengan PIN saat daftar akun orang tua.";
         }
       } catch (e) {
         errEl.classList.remove("hidden");
-        errEl.textContent = "Gagal memverifikasi PIN: " + e.message;
+        errEl.textContent = "Error: " + e.message;
       }
     }
 
