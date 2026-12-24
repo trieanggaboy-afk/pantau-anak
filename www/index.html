@@ -262,6 +262,7 @@
           createdAt: firebase.firestore.FieldValue.serverTimestamp()
         });
         showSection("parent-dash");
+        await loadExistingChildren();
       } catch (e) {
         st.textContent = e.message;
       }
@@ -275,6 +276,7 @@
         const cred = await auth.signInWithEmailAndPassword(email, pass);
         currentFamilyId = cred.user.uid;
         showSection("parent-dash");
+        await loadExistingChildren();
       } catch (e) {
         st.textContent = e.message;
       }
@@ -301,9 +303,56 @@
           });
         }
         showSection("parent-dash");
+        await loadExistingChildren();
       } catch (e) {
         st.textContent = e.message;
       }
+    }
+
+    async function loadExistingChildren() {
+      if (!currentFamilyId) return;
+      const locEl = document.getElementById("parent-loc");
+      const snap = await db.collection("families").doc(currentFamilyId)
+        .collection("children").get();
+
+      if (snap.empty) {
+        document.getElementById("pairing-area").classList.add("hidden");
+        document.getElementById("parent-controls").classList.add("hidden");
+        locEl.classList.remove("ok", "locked");
+        locEl.textContent = "Belum ada perangkat anak. Buat profil anak & QR di atas.";
+        return;
+      }
+
+      let selectedDoc = snap.docs[0];
+      for (const d of snap.docs) {
+        if (d.data().devicePaired) {
+          selectedDoc = d;
+          break;
+        }
+      }
+
+      const data = selectedDoc.data();
+      currentChildId = selectedDoc.id;
+      document.getElementById("child-name").value = data.name || "";
+
+      if (!data.devicePaired) {
+        currentPairingString = `${currentFamilyId}:${currentChildId}`;
+        document.getElementById("manual-code-text").textContent = currentPairingString;
+        const qrEl = document.getElementById("qrcode");
+        qrEl.innerHTML = "";
+        new QRCode(qrEl, {
+          text: currentPairingString,
+          width: 240,
+          height: 240,
+          correctLevel: QRCode.CorrectLevel.L
+        });
+        document.getElementById("pairing-area").classList.remove("hidden");
+        document.getElementById("parent-controls").classList.add("hidden");
+        locEl.classList.remove("ok", "locked");
+        locEl.textContent = `Menunggu perangkat ${data.name} memindai QR atau memasukkan kode...`;
+      }
+
+      listenToChild(selectedDoc.ref);
     }
 
     async function createChildAndQR() {
